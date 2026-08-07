@@ -4,6 +4,9 @@ let toBeDeleted = false;
 let toBeInserted = false;
 //Action Taken by many users
 let multiUser = false;
+let fillDelinquencyGraph = false;
+
+//Prerequisites
 let applicantType = "primary"//primary or Applicantype
 let agent = "demouser1";
 let agentHierarchy = "India Head Office";
@@ -79,6 +82,7 @@ let accountsDetail = {
         arrPartial: []
     }
 };
+let delinquencyAccounts = [];
 
 
 let userName, latitude, longtitude, agentId, address = null;
@@ -97,6 +101,13 @@ for (let accountNum of accountsDetail.accountNumbers) {
 
     //console.log(accountNum,userName,longtitude,latitude); 
     // print(accountNum);
+}
+
+if(fillDelinquencyGraph){
+    for(let accountsNum of delinquencyAccounts){
+        delinquncyBucket(accountNum);
+        print("Delinquency graph Updated- "+accountNum);
+    }
 }
 
 function actionHistoryInsert(accountNumber, userName, actionSet, longtitude, latitude, agentId, address, applicantType, agentHierarchy) {
@@ -379,4 +390,82 @@ function actionHistoryInsert(accountNumber, userName, actionSet, longtitude, lat
 
     //Clearing Future Action History
     db.actionHistory_arch.deleteMany({ "am_accountNo": accountNumber, "amtp_takenOn": { $gte: today } });
+};
+
+function delinquncyBucket(accountNumber){
+let day;
+let month;
+let dpd;
+let year = 0;
+let today = new Date();
+let randomDPD = [10, 20, 30, 40, 50,60,70,80,90,10];
+let latestDPD = db.accountMaster.findOne({am_accountNo:accountNumber}).am_avdArrDays;
+let dd = today.getDate();
+let mm = today.getMonth()+1;
+let yyyy = today.getFullYear();
+
+let outArr = [];
+
+let yearObj = {
+"year" : null,
+"months" : []
+};
+
+for(let year = 2023;year<=yyyy;year++){
+let yearObj = {
+"year" : year,
+"months" : []
+};
+yearObj.year = year;
+outArr.push(yearObj)
+
+}
+
+for (let yearly of outArr) {
+
+for(let month = 1; month<=12;month++){
+    if(yearly.year==yyyy&&month==mm+1){
+        
+        break;
+    }
+    let monthObj = {
+				"monthVal" : null,
+				"maxDpd" : null,
+				"maxOsAmt" : 245000,
+				"delinquencyCount" : 2,
+				"delinquency" : 2,
+				"npl" : 0,
+				"dates" : []
+			};
+	monthObj.monthVal=month;
+	monthObj.maxDpd = (yearly.year===yyyy && monthObj.monthVal===mm)?latestDPD:randomDPD[Math.floor(Math.random() * randomDPD.length)];
+	
+	yearly.months.push(monthObj);
+}	
+
+
+for (let monthly of yearly.months) {
+let mmax = new Date(yearly.year, monthly.monthVal,0).getDate();
+
+for(let day = 1; day<=31; day++){
+    if(day===dd && monthly.monthVal===mm){
+    break;
+}
+if(day>mmax){
+    continue;
+}
+    let dateObj = {
+						"dateVal" : latestDPD,
+						"osAmt" : 44000,
+						"dpd" : latestDPD
+					};
+	dateObj.dateVal=day;
+    monthly.dates.push(dateObj);
+}
+
+
+}
+}
+db.accountMasterTPMapping.updateOne({am_accountNo:accountNumber},{$set:{amtp_accountHistory:outArr}})
+
 };
